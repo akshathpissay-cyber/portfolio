@@ -1,0 +1,19 @@
+body{
+    background: #f2efeb;
+}
+
+h1{
+    background: red;
+    color: white;
+}
+
+#special
+{
+    background: blue;
+    color: yellow;
+}
+
+.qwerty{
+    font-size: 20px;
+    color: green;
+}
