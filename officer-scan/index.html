@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Officer Scan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Display:wght@600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;family=Noto+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#4A2BC2}a:hover{color:#3D239F}
+button{font-family:inherit;cursor:pointer;transition:transform 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1)}
+button:disabled{cursor:not-allowed}
+input,textarea{font-family:inherit}
+:focus-visible{outline:2px solid #525252;outline-offset:2px}
+@media (hover:hover) and (pointer:fine){
+.bp:hover:not(:disabled){background-color:#3D239F !important;transform:translateY(-1px)}
+.bs:hover{background-color:#F5F5F5 !important;border-color:#171717 !important;transform:translateY(-1px)}
+.opt:hover{border-color:#737373 !important}
+.lk:hover{text-decoration-thickness:2px}
+.scan:hover .ring{animation-iteration-count:infinite}
+}
+.bp:active:not(:disabled){background-color:#301C7D !important}
+.bp:active:not(:disabled),.bs:active,.opt:active,.scan:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+@keyframes dcpulse{0%{transform:scale(.86);opacity:.6}100%{transform:scale(1.32);opacity:0}}
+@keyframes dcspin{to{transform:rotate(360deg)}}
+@keyframes dcin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.screen{animation:dcin 220ms cubic-bezier(.22,1,.36,1)}
+.ring{animation:dcpulse 1.8s cubic-bezier(.2,.8,.2,1) 3}
+.spin{animation:dcspin .9s linear infinite}
+@keyframes dcskel{from{opacity:1}to{opacity:.45}}
+.skel{background:#E5E5E5;border-radius:4px;animation:dcskel .9s ease-in-out infinite alternate}
+.stag{animation:dcin 260ms cubic-bezier(.16,1,.3,1) both}
+.menu-item:hover{background-color:#F5F5F5 !important}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+<style>
+html,body{height:100%;margin:0;background:#F5F5F5;overscroll-behavior:none}
+#app{height:100%}
+button,a{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.dc-settled .screen,.dc-settled .stag{animation:none !important}
+#demo-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:#171717;color:#FFFFFF;font:500 14px/20px 'Noto Sans',system-ui,sans-serif;padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity 200ms,transform 200ms;z-index:50;max-width:90vw;text-align:center}
+#demo-toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="demo-toast" role="status" aria-live="polite"></div>
+<template id="dc-template">
+<div style="width: 100%; height: 100%; display: flex; flex-direction: column; background: #F5F5F5; color: #171717; font-family: 'Noto Sans', 'Noto Sans Devanagari', system-ui, sans-serif; font-variant-numeric: tabular-nums; text-wrap: pretty; overflow: hidden">
+
+  <!-- HEADER: opaque ground, one hairline, no colour -->
+  <header style="position: relative; flex: 0 0 auto; background: #FFFFFF; border-bottom: 1px solid #D9D9D9; padding: calc(8px + env(safe-area-inset-top)) 16px 12px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+      <sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+        <button class="bs" onClick="{{ goBack }}" aria-label="Back" style="width: 44px; height: 44px; margin-left: -8px; border: 1px solid transparent; background: #FFFFFF; color: #171717; display: flex; align-items: center; justify-content: center; border-radius: 8px; flex: 0 0 auto">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+      </sc-if>
+      <h1 style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 20px; font-weight: 600; line-height: 24px">{{ title }}</h1>
+      <button class="bs" onClick="{{ toggleLang }}" aria-haspopup="true" aria-expanded="{{ langOpen }}" aria-label="{{ langAria }}" style="flex: 0 0 auto; height: 44px; padding: 0 10px 0 12px; border: 1px solid #D9D9D9; border-radius: 8px; background: #FFFFFF; color: #171717; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>
+        {{ langShort }}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </button>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 500; color: #404040">
+      <sc-if value="{{ hasPlate }}" hint-placeholder-val="{{ false }}">
+        <span style="font-family: 'Noto Sans Mono', monospace; font-weight: 600; font-size: 14px; color: #171717; border: 1px solid #D9D9D9; padding: 2px 8px; border-radius: 8px">{{ v.plate }}</span>
+      </sc-if>
+      <span style="display: inline-flex; align-items: center; gap: 4px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+        Hinjewadi Ph 1 Chowk
+      </span>
+      <span style="{{ netStyle }}">
+        <sc-if value="{{ offline }}" hint-placeholder-val="{{ false }}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2.3-1.6M12 20h.01"></path></svg>
+        </sc-if>
+        <sc-if value="{{ online }}" hint-placeholder-val="{{ true }}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M2 9.5a15 15 0 0 1 20 0M12 20h.01"></path></svg>
+        </sc-if>
+        {{ netLabel }}
+      </span>
+      <sc-if value="{{ showProgress }}" hint-placeholder-val="{{ false }}">
+        <span style="margin-left: auto">{{ stepLabel }}</span>
+      </sc-if>
+    </div>
+    <sc-if value="{{ showProgress }}" hint-placeholder-val="{{ false }}">
+      <div style="height: 4px; border-radius: 8px; background: #E5E5E5; overflow: hidden" role="progressbar" aria-valuemin="1" aria-valuemax="7" aria-valuenow="{{ step }}" aria-label="Report progress">
+        <div style="{{ progressStyle }}"></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ langOpen }}" hint-placeholder-val="{{ false }}">
+      <div role="menu" aria-label="Language" style="position: absolute; top: calc(56px + env(safe-area-inset-top)); right: 16px; z-index: 5; width: 200px; background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 4px; box-shadow: 0 8px 16px rgba(23,23,23,.12), 0 4px 8px rgba(23,23,23,.08); display: flex; flex-direction: column">
+        <sc-for list="{{ langs }}" as="lg" hint-placeholder-count="3">
+          <button class="menu-item" role="menuitemradio" aria-checked="{{ lg.on }}" onClick="{{ lg.pick }}" style="{{ lg.style }}">
+            <span style="flex: 1 1 auto; text-align: left">{{ lg.name }}</span>
+            <sc-if value="{{ lg.on }}" hint-placeholder-val="{{ false }}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2BC2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            </sc-if>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+  </header>
+
+  <!-- CONTENT -->
+  <main style="flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(16px + env(safe-area-inset-bottom))">
+
+    <!-- ON DUTY -->
+    <sc-if value="{{ is.duty }}" hint-placeholder-val="{{ true }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; gap: 12px; align-items: center">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: #F2EFFF; color: #4A2BC2; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; flex: 0 0 auto" aria-hidden="true">SP</div>
+          <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px">
+            <div style="font-weight: 600; font-size: 16px">HC Sunil Pawar, buckle 4417</div>
+            <div style="font-size: 14px; color: #404040">Hinjewadi Traffic Division, Pune City</div>
+            <div style="font-size: 14px; font-weight: 500; color: #006C35; display: flex; align-items: center; gap: 4px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>
+              Device EC-PN-0912 approved until 31 Mar 2027
+            </div>
+          </div>
+        </div>
+
+        <button class="scan" onClick="{{ startScan }}" style="border: 0; background: #4A2BC2; color: #FFFFFF; border-radius: 16px; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px">
+          <span style="position: relative; width: 148px; height: 148px; display: flex; align-items: center; justify-content: center" aria-hidden="true">
+            <span class="ring" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #FFFFFF"></span>
+            <span style="width: 116px; height: 116px; border-radius: 50%; background: #FFFFFF; color: #4A2BC2; display: flex; align-items: center; justify-content: center">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17"></path><rect x="15.5" y="7" width="5" height="10" rx="1.2"></rect></svg>
+            </span>
+          </span>
+          <span style="font-size: 24px; font-weight: 600">{{ scanCta }}</span>
+          <span style="font-size: 16px; line-height: 1.5; color: #DCD4FF; max-width: 270px">Hold the back of the device within 4 cm of the windscreen sticker.</span>
+        </button>
+
+        <section aria-label="Your shift today" style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 4px 16px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; border-bottom: 1px solid #E5E5E5">
+            <span style="font-size: 16px; font-weight: 600">Today</span>
+            <span style="font-size: 14px; color: #404040">Shift started 08:00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #E5E5E5">
+            <span style="font-size: 16px; color: #404040">Reports sent</span>
+            <span style="font-size: 16px; font-weight: 600">14</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #E5E5E5">
+            <span style="font-size: 16px; color: #404040">Warnings given</span>
+            <span style="font-size: 16px; font-weight: 600">3</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0">
+            <span style="font-size: 16px; color: #404040">Waiting to sync</span>
+            <span style="{{ queuedStyle }}">{{ queued }}</span>
+          </div>
+        </section>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #404040">Only photos taken in this app count as evidence. Every report goes to the verification team before a challan is issued.</p>
+      </div>
+    </sc-if>
+
+    <!-- SCANNING -->
+    <sc-if value="{{ is.scanning }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px" role="status" aria-live="polite">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: #F2EFFF; color: #4A2BC2; display: flex; align-items: center; justify-content: center; flex: 0 0 auto" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17"></path><rect x="15.5" y="7" width="5" height="10" rx="1.2"></rect></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <div style="font-size: 20px; line-height: 24px; font-weight: 600">Hold the device still</div>
+            <div style="font-size: 14px; color: #404040">Checking Vahan, insurance, PUC and the NCRB list</div>
+          </div>
+        </div>
+        <div aria-hidden="true" style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+          <div class="skel" style="height: 52px; border-radius: 8px"></div>
+          <div class="skel" style="height: 18px; width: 62%"></div>
+          <div class="skel" style="height: 14px; width: 44%"></div>
+          <div class="skel" style="height: 14px; width: 70%"></div>
+        </div>
+        <div aria-hidden="true" style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 4px 16px">
+          <sc-for list="{{ skelRows }}" as="k" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #E5E5E5">
+              <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px">
+                <div class="skel" style="{{ k.a }}"></div>
+                <div class="skel" style="{{ k.b }}"></div>
+              </div>
+              <div class="skel" style="width: 64px; height: 24px; border-radius: 999px"></div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- FALLBACK -->
+    <sc-if value="{{ is.fallback }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFF7E6; color: #AD4E00; border-radius: 8px; padding: 16px; display: flex; gap: 12px">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 1px"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17.5h.01"></path></svg>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-weight: 700; font-size: 16px; line-height: 20px; color: #171717">Sticker can't be read</div>
+            <div style="font-size: 16px; line-height: 1.5">The app tried three times. The owner will get a notice to replace the sticker. A damaged sticker isn't an offence.</div>
+          </div>
+        </div>
+        <button class="bp" onClick="{{ cameraRead }}" style="border: 0; background: #4A2BC2; color: #FFFFFF; border-radius: 8px; padding: 16px; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 64px">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+          <span style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 600; font-size: 16px">Read the plate with the camera</span>
+            <span style="font-size: 14px; color: #DCD4FF">Point at the rear number plate</span>
+          </span>
+        </button>
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <label for="manualPlate" style="font-weight: 500; font-size: 14px">Number plate</label>
+          <div style="display: flex; gap: 8px">
+            <input id="manualPlate" value="{{ manualPlate }}" onChange="{{ onManual }}" autocomplete="off" aria-describedby="manualHint" aria-invalid="{{ manualError }}" style="{{ manualInputStyle }} border-radius: 8px; padding: 0 12px; font-family: 'Noto Sans Mono', monospace; font-size: 16px; text-transform: uppercase; color: #171717; background: #FFFFFF">
+            <button class="bs" onClick="{{ manualLookup }}" disabled="{{ manualDisabled }}" style="{{ manualBtnStyle }}">Look up plate</button>
+          </div>
+          <sc-if value="{{ manualError }}" hint-placeholder-val="{{ false }}">
+            <div id="manualHint" style="font-size: 14px; line-height: 20px; color: #B3251E; display: flex; gap: 4px; align-items: flex-start">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>
+              That doesn't look like a number plate. Use the format MH 12 AB 1234.
+            </div>
+          </sc-if>
+          <sc-if value="{{ manualHintOn }}" hint-placeholder-val="{{ true }}">
+            <div id="manualHint" style="font-size: 14px; line-height: 20px; color: #404040">For example MH 12 AB 1234. A typed plate is marked as manual entry on the report.</div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- VEHICLE -->
+    <sc-if value="{{ is.vehicle }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+          <div style="{{ plateStyle }}">
+            <span style="{{ plateIndStyle }}" aria-hidden="true">IND</span>
+            <span style="flex: 1 1 auto; text-align: center">{{ v.plate }}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0; font-weight: 600; font-size: 16px">{{ v.make }}</h2>
+            <div style="font-size: 16px; line-height: 1.5">{{ v.colour }}, {{ v.cls }}</div>
+            <div style="font-size: 14px; color: #404040">Owner {{ v.owner }}, mobile {{ v.mobile }}</div>
+          </div>
+          <div style="font-size: 14px; font-weight: 500; color: #404040">{{ v.source }}</div>
+        </div>
+
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 4px 16px">
+          <sc-for list="{{ statusRows }}" as="s" hint-placeholder-count="4">
+            <div class="stag" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid #E5E5E5; animation-delay: {{ s.delay }}">
+            <div style="display: flex; align-items: center; gap: 12px">
+              <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px">
+                <div style="font-size: 16px; font-weight: 500">{{ s.label }}</div>
+                <div style="{{ s.valueStyle }}">{{ s.value }}</div>
+              </div>
+              <span style="{{ s.chip }}">
+                <sc-if value="{{ s.ok }}" hint-placeholder-val="{{ true }}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                </sc-if>
+                <sc-if value="{{ s.bad }}" hint-placeholder-val="{{ false }}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v7M12 17.5h.01"></path></svg>
+                </sc-if>
+                {{ s.word }}
+              </span>
+            </div>
+            <sc-if value="{{ s.hasReason }}" hint-placeholder-val="{{ false }}">
+              <div style="background: #FFECEE; border-radius: 8px; padding: 12px; display: flex; gap: 8px; align-items: flex-start" role="note">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3251E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>
+                <div style="display: flex; flex-direction: column; gap: 2px">
+                  <div style="font-size: 14px; line-height: 20px; font-weight: 700; color: #171717">Why it isn't valid</div>
+                  <div style="font-size: 14px; line-height: 20px; color: #B3251E">{{ s.reason }}</div>
+                </div>
+              </div>
+            </sc-if>
+            </div>
+          </sc-for>
+          <div style="padding: 12px 0; display: flex; flex-direction: column; gap: 2px">
+            <div style="font-size: 16px; font-weight: 500">Challan history</div>
+            <div style="font-size: 14px; color: #404040">{{ v.history }}</div>
+          </div>
+        </div>
+
+        <fieldset style="margin: 0; border: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+          <legend style="padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 16px; line-height: 1.4">Does the vehicle match the record?</legend>
+          <div style="font-size: 14px; color: #404040; margin-top: -4px; margin-bottom: 4px">Check the make, colour and plate in front of you.</div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <button class="opt" onClick="{{ matchYes }}" aria-pressed="{{ matchYesOn }}" style="{{ matchYesStyle }}">It matches</button>
+            <button class="opt" onClick="{{ matchNo }}" aria-pressed="{{ matchNoOn }}" style="{{ matchNoStyle }}">It doesn't match</button>
+          </div>
+        </fieldset>
+        <sc-if value="{{ mismatch }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFF7E6; color: #AD4E00; border-radius: 8px; padding: 12px 16px; font-size: 16px; line-height: 1.5">The report will flag a possible cloned or wrong plate. A reviewer checks it before any challan goes to the registered owner.</div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- STOLEN -->
+    <sc-if value="{{ is.stolen }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFECEE; color: #B3251E; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px" role="alert">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17.5h.01"></path></svg>
+            <h2 style="margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; color: #171717">Reported stolen</h2>
+          </div>
+          <div style="font-size: 16px; line-height: 1.5; color: #8A1A16">This vehicle is on the NCRB list. Don't send a traffic report. If it's safe, keep the vehicle and the people in it at the spot and alert the control room.</div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+          <div style="font-family: 'Noto Sans Mono', monospace; font-weight: 600; font-size: 18px">{{ v.plate }}</div>
+          <div style="font-size: 16px">{{ v.make }}, {{ v.colour }}</div>
+          <div style="font-size: 14px; color: #404040">FIR 0412/2026, Bandra Police Station, Mumbai, 19 Nov 2026</div>
+        </div>
+        <sc-if value="{{ alerted }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #F2FCEF; color: #006C35; border-radius: 8px; padding: 12px 16px; font-size: 16px; line-height: 1.5; display: flex; gap: 8px" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            Control room has your location. Nearest patrol is 6 minutes away. Reference CR-PN-26-11-2417.
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- DRIVER -->
+    <sc-if value="{{ is.driver }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 8px">
+        <p style="margin: 0 0 8px; font-size: 16px; line-height: 1.5">Tap the driver's NFC licence to the back of the device, or pick another way to check it.</p>
+        <sc-for list="{{ driverOpts }}" as="d" hint-placeholder-count="4">
+          <button class="opt" onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="{{ d.style }}">
+            <span style="{{ d.box }}" aria-hidden="true">
+              <sc-if value="{{ d.on }}" hint-placeholder-val="{{ false }}">
+                <span style="width: 10px; height: 10px; border-radius: 50%; background: #FFFFFF"></span>
+              </sc-if>
+            </span>
+            <span style="display: flex; flex-direction: column; gap: 2px; text-align: left">
+              <span style="font-weight: 600; font-size: 16px; color: #171717">{{ d.label }}</span>
+              <span style="font-size: 14px; color: #404040">{{ d.sub }}</span>
+            </span>
+          </button>
+        </sc-for>
+        <sc-if value="{{ hasDriver }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; margin-top: 8px" role="status">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <h2 style="margin: 0; font-weight: 600; font-size: 16px">{{ driver.name }}</h2>
+                <div style="font-family: 'Noto Sans Mono', monospace; font-size: 14px">{{ driver.dl }}</div>
+              </div>
+              <span style="{{ driver.chip }}">{{ driver.word }}</span>
+            </div>
+            <div style="font-size: 16px; line-height: 1.5">{{ driver.detail }}</div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- OFFENCE -->
+    <sc-if value="{{ is.offence }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 12px">
+        <label for="offSearch" style="font-weight: 500; font-size: 14px">Find an offence</label>
+        <div style="display: flex; align-items: center; gap: 8px; height: 48px; background: #FFFFFF; border: 1px solid #737373; border-radius: 8px; padding: 0 12px; margin-top: -4px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#404040" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+          <input id="offSearch" value="{{ query }}" onChange="{{ onQuery }}" autocomplete="off" aria-describedby="offHint" style="flex: 1 1 auto; min-width: 0; border: 0; outline: none; font-size: 16px; background: transparent; color: #171717">
+        </div>
+        <div id="offHint" style="font-size: 14px; line-height: 1.5; color: #404040">Search by name or section. Fines come from the state schedule and can't be changed. Pick every offence that applies.</div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{ offences }}" as="o" hint-placeholder-count="6">
+            <button class="opt stag" onClick="{{ o.toggle }}" aria-pressed="{{ o.on }}" style="{{ o.style }}">
+              <span style="{{ o.box }}" aria-hidden="true">
+                <sc-if value="{{ o.on }}" hint-placeholder-val="{{ false }}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                </sc-if>
+              </span>
+              <span style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; text-align: left">
+                <span style="font-weight: 600; font-size: 16px; color: #171717">{{ o.name }}</span>
+                <span style="font-size: 14px; font-weight: 500; color: #404040">{{ o.sec }}</span>
+                <sc-if value="{{ o.suggested }}" hint-placeholder-val="{{ false }}">
+                  <span style="align-self: flex-start; font-size: 12px; line-height: 16px; font-weight: 500; color: #4A2BC2; background: #F2EFFF; border-radius: 999px; padding: 2px 10px; margin-top: 4px">Found in the scan</span>
+                </sc-if>
+              </span>
+              <span style="{{ o.fineStyle }}">{{ o.fineText }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 24px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px">
+            <div style="font-size: 16px; font-weight: 600">No offence matches “{{ query }}”</div>
+            <div style="font-size: 14px; line-height: 20px; color: #404040">Try a section number, like 194D, or one word, like helmet or parking.</div>
+            <button class="bs" onClick="{{ clearQuery }}" style="margin-top: 4px; height: 44px; padding: 0 16px; border: 1px solid #4A2BC2; border-radius: 8px; background: #FFFFFF; color: #4A2BC2; font-size: 16px; font-weight: 600">Clear the search</button>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- COURT -->
+    <sc-if value="{{ is.court }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 8px; color: #4A2BC2">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8"></path></svg>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #171717">Penalty set by the court</h2>
+          </div>
+          <div style="font-size: 16px; line-height: 1.5">{{ courtNames }} can't be fined on the spot.</div>
+          <div style="font-size: 16px; line-height: 1.5">Follow your division's court-challan procedure, such as the breath-analyser test for s.185. This app logs the referral against the vehicle and stops here.</div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- FAIRNESS CHECK -->
+    <sc-if value="{{ is.check }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <p style="margin: 0; font-size: 16px; line-height: 1.5">Both answers go on the report, so a reviewer can see the stop was fair.</p>
+        <sc-if value="{{ askSign }}" hint-placeholder-val="{{ true }}">
+          <fieldset style="margin: 0; border: 1px solid #D9D9D9; border-radius: 12px; background: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <legend style="float: left; width: 100%; padding: 0; font-weight: 600; font-size: 16px; line-height: 1.4">Could the driver see the sign or signal?</legend>
+            <div style="font-size: 14px; color: #404040">Limit here is 60 km/h. The board is 120 m before the chowk.</div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px">
+              <button class="opt" onClick="{{ signYes }}" aria-pressed="{{ signYesOn }}" style="{{ signYesStyle }}">Yes, clearly</button>
+              <button class="opt" onClick="{{ signNo }}" aria-pressed="{{ signNoOn }}" style="{{ signNoStyle }}">No, or not sure</button>
+            </div>
+          </fieldset>
+        </sc-if>
+        <fieldset style="margin: 0; border: 1px solid #D9D9D9; border-radius: 12px; background: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <legend style="float: left; width: 100%; padding: 0; font-weight: 600; font-size: 16px; line-height: 1.4">Was the driver following another instruction?</legend>
+          <div style="font-size: 14px; color: #404040">For example another officer's signal, a diversion or a temporary restriction.</div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px">
+            <button class="opt" onClick="{{ instrNo }}" aria-pressed="{{ instrNoOn }}" style="{{ instrNoStyle }}">No</button>
+            <button class="opt" onClick="{{ instrYes }}" aria-pressed="{{ instrYesOn }}" style="{{ instrYesStyle }}">Yes, or possibly</button>
+          </div>
+        </fieldset>
+        <sc-if value="{{ checkBlocked }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFF7E6; color: #AD4E00; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 4px" role="status">
+            <div style="font-weight: 700; font-size: 16px; line-height: 20px; color: #171717">This offence can't be reported here</div>
+            <div style="font-size: 16px; line-height: 1.5">Let the driver go. Logging the problem sends it to the road authority's monthly review so the sign or camera gets fixed.</div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- EVIDENCE -->
+    <sc-if value="{{ is.evidence }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 12px">
+        <p style="margin: 0; font-size: 16px; line-height: 1.5">{{ photoAsk }}</p>
+        <sc-for list="{{ photoTiles }}" as="ph" hint-placeholder-count="1">
+          <div style="position: relative; height: 188px; border-radius: 12px; overflow: hidden; background: #3A4150">
+            <svg width="100%" height="100%" viewBox="0 0 358 188" preserveAspectRatio="xMidYMid slice" role="img" aria-label="{{ ph.alt }}">
+              <rect width="358" height="188" fill="#4A5262"></rect>
+              <rect y="118" width="358" height="70" fill="#30353F"></rect>
+              <path d="M104 122 L122 90 Q128 82 140 82 L218 82 Q230 82 236 90 L254 122 Z" fill="#D9D5CB"></path>
+              <rect x="96" y="116" width="166" height="24" rx="6" fill="#E9E6DE"></rect>
+              <circle cx="130" cy="142" r="13" fill="#1B1E24"></circle><circle cx="228" cy="142" r="13" fill="#1B1E24"></circle>
+              <path d="M146 88 L154 104 L204 104 L212 88 Z" fill="#7F8A9E"></path>
+              <rect x="158" y="120" width="42" height="12" rx="2" fill="#FFFFFF" stroke="#171717" stroke-width="1"></rect>
+            </svg>
+            <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(10,12,16,.78); color: #FFFFFF; font-size: 14px; font-weight: 500; line-height: 1.4; padding: 8px 12px; white-space: pre-line">{{ ph.stamp }}</div>
+          </div>
+        </sc-for>
+        <button class="bs" onClick="{{ capture }}" style="height: 52px; border: 1px solid #171717; border-radius: 8px; background: #FFFFFF; color: #171717; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+          {{ captureLabel }}
+        </button>
+        <div style="font-size: 14px; line-height: 1.5; color: #404040">Time, GPS, heading and device ID are stamped on every photo. Photos from the gallery can't be added.</div>
+
+        <sc-if value="{{ needsSpeed }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <label for="speedIn" style="font-weight: 500; font-size: 14px">Speed gun reading in km/h</label>
+            <div style="display: flex; gap: 12px; align-items: center">
+              <input id="speedIn" inputmode="numeric" value="{{ speed }}" onChange="{{ onSpeed }}" aria-describedby="speedHint" style="width: 112px; height: 52px; border: 1px solid #737373; border-radius: 8px; padding: 0 12px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: #171717; background: #FFFFFF">
+              <div id="speedHint" style="font-size: 14px; color: #404040; line-height: 1.5">Limit 60 km/h. Speed gun SG-0442, calibrated 2 Oct 2026.</div>
+            </div>
+            <sc-if value="{{ speedNote }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ speedNoteStyle }}" role="status">{{ speedNoteText }}</div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <button class="opt" onClick="{{ toggleClip }}" aria-pressed="{{ clip }}" style="{{ clipStyle }}">
+          <span style="{{ clipBox }}" aria-hidden="true">
+            <sc-if value="{{ clip }}" hint-placeholder-val="{{ false }}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            </sc-if>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 2px; text-align: left">
+            <span style="font-weight: 600; font-size: 16px; color: #171717">Attach the last 5 seconds of video</span>
+            <span style="font-size: 14px; color: #404040">From the body camera. The owner sees it as a replay.</span>
+          </span>
+        </button>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="noteIn" style="font-weight: 500; font-size: 14px">Note for the reviewer (optional)</label>
+          <textarea id="noteIn" value="{{ note }}" onChange="{{ onNote }}" rows="2" style="border: 1px solid #737373; border-radius: 8px; padding: 12px; font-size: 16px; line-height: 1.5; color: #171717; background: #FFFFFF; resize: none"></textarea>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ACTIONS -->
+    <sc-if value="{{ is.actions }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <sc-if value="{{ any206 }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-weight: 600; font-size: 16px">Licence impounding under s.206</h2>
+            <div style="font-size: 16px; line-height: 1.5">Allowed for {{ s206Names }}. The licensing authority decides any suspension, and the driver gets a digital receipt.</div>
+            <button class="opt" onClick="{{ toggleSeize }}" aria-pressed="{{ seize }}" style="{{ seizeStyle }}">
+              <span style="{{ seizeBox }}" aria-hidden="true">
+                <sc-if value="{{ seize }}" hint-placeholder-val="{{ false }}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                </sc-if>
+              </span>
+              <span style="font-weight: 600; font-size: 16px; color: #171717; text-align: left">Impound the licence and tag it in Sarathi</span>
+            </button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ no206 }}" hint-placeholder-val="{{ true }}">
+          <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0; font-weight: 600; font-size: 16px">No documents to impound</h2>
+            <div style="font-size: 16px; line-height: 1.5">None of these offences allow impounding. The driver keeps the licence and the vehicle.</div>
+          </div>
+        </sc-if>
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-weight: 600; font-size: 16px">Warning instead of a report</h2>
+          <div style="font-size: 16px; line-height: 1.5">Nothing goes to the owner. Camera captures of this vehicle here in the last 10 minutes are cancelled too, so it isn't fined twice.</div>
+          <button class="bs" onClick="{{ letGo }}" style="height: 48px; border: 1px solid #171717; background: #FFFFFF; color: #171717; border-radius: 8px; font-size: 16px; font-weight: 600; margin-top: 4px">Give a warning</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- REVIEW -->
+    <sc-if value="{{ is.review }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 4px 16px">
+          <sc-for list="{{ reviewRows }}" as="r" hint-placeholder-count="6">
+            <div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #E5E5E5">
+              <div style="width: 84px; flex: 0 0 auto; font-size: 14px; font-weight: 500; color: #404040; padding-top: 2px">{{ r.k }}</div>
+              <div style="flex: 1 1 auto; font-size: 16px; line-height: 1.5; white-space: pre-line">{{ r.v }}</div>
+            </div>
+          </sc-for>
+          <div style="padding: 12px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+            <span style="font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 4px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+              Total fine, set by law
+            </span>
+            <span style="font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums">{{ totalText }}</span>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #404040">The verification team checks this report before the RTO issues the challan. The owner gets a short notice now, then the challan by SMS, WhatsApp and email once it's verified. Camera challans use the same format.</p>
+        <sc-if value="{{ signed }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #F2FCEF; color: #006C35; border-radius: 8px; padding: 12px 16px; font-size: 16px; display: flex; gap: 8px; align-items: center" role="status">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            Signed by HC Sunil Pawar at 16:58
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <!-- SENT -->
+    <sc-if value="{{ is.sent }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center" role="status">
+          <div style="{{ sentBadge }}" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+          </div>
+          <h2 style="margin: 4px 0 0; font-size: 24px; line-height: 28px; font-weight: 600">{{ sentTitle }}</h2>
+          <div style="font-family: 'Noto Sans Mono', monospace; font-size: 16px; font-weight: 600; border: 1px solid #D9D9D9; border-radius: 8px; padding: 4px 12px">{{ refNo }}</div>
+          <div style="font-size: 16px; line-height: 1.5">{{ sentSub }}</div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px; display: flex; gap: 16px; align-items: center">
+          <svg width="104" height="104" viewBox="0 0 25 25" role="img" aria-label="QR code that opens this report for the driver" style="flex: 0 0 auto; background: #FFFFFF" shape-rendering="crispEdges"><g fill="#171717"><rect x="0" y="0" width="1" height="1"></rect><rect x="1" y="0" width="1" height="1"></rect><rect x="2" y="0" width="1" height="1"></rect><rect x="3" y="0" width="1" height="1"></rect><rect x="4" y="0" width="1" height="1"></rect><rect x="5" y="0" width="1" height="1"></rect><rect x="6" y="0" width="1" height="1"></rect><rect x="8" y="0" width="1" height="1"></rect><rect x="9" y="0" width="1" height="1"></rect><rect x="11" y="0" width="1" height="1"></rect><rect x="13" y="0" width="1" height="1"></rect><rect x="14" y="0" width="1" height="1"></rect><rect x="16" y="0" width="1" height="1"></rect><rect x="18" y="0" width="1" height="1"></rect><rect x="19" y="0" width="1" height="1"></rect><rect x="20" y="0" width="1" height="1"></rect><rect x="21" y="0" width="1" height="1"></rect><rect x="22" y="0" width="1" height="1"></rect><rect x="23" y="0" width="1" height="1"></rect><rect x="24" y="0" width="1" height="1"></rect><rect x="0" y="1" width="1" height="1"></rect><rect x="6" y="1" width="1" height="1"></rect><rect x="8" y="1" width="1" height="1"></rect><rect x="9" y="1" width="1" height="1"></rect><rect x="10" y="1" width="1" height="1"></rect><rect x="11" y="1" width="1" height="1"></rect><rect x="13" y="1" width="1" height="1"></rect><rect x="14" y="1" width="1" height="1"></rect><rect x="18" y="1" width="1" height="1"></rect><rect x="24" y="1" width="1" height="1"></rect><rect x="0" y="2" width="1" height="1"></rect><rect x="2" y="2" width="1" height="1"></rect><rect x="3" y="2" width="1" height="1"></rect><rect x="4" y="2" width="1" height="1"></rect><rect x="6" y="2" width="1" height="1"></rect><rect x="9" y="2" width="1" height="1"></rect><rect x="11" y="2" width="1" height="1"></rect><rect x="13" y="2" width="1" height="1"></rect><rect x="14" y="2" width="1" height="1"></rect><rect x="15" y="2" width="1" height="1"></rect><rect x="16" y="2" width="1" height="1"></rect><rect x="18" y="2" width="1" height="1"></rect><rect x="20" y="2" width="1" height="1"></rect><rect x="21" y="2" width="1" height="1"></rect><rect x="22" y="2" width="1" height="1"></rect><rect x="24" y="2" width="1" height="1"></rect><rect x="0" y="3" width="1" height="1"></rect><rect x="2" y="3" width="1" height="1"></rect><rect x="3" y="3" width="1" height="1"></rect><rect x="4" y="3" width="1" height="1"></rect><rect x="6" y="3" width="1" height="1"></rect><rect x="9" y="3" width="1" height="1"></rect><rect x="12" y="3" width="1" height="1"></rect><rect x="14" y="3" width="1" height="1"></rect><rect x="15" y="3" width="1" height="1"></rect><rect x="16" y="3" width="1" height="1"></rect><rect x="18" y="3" width="1" height="1"></rect><rect x="20" y="3" width="1" height="1"></rect><rect x="21" y="3" width="1" height="1"></rect><rect x="22" y="3" width="1" height="1"></rect><rect x="24" y="3" width="1" height="1"></rect><rect x="0" y="4" width="1" height="1"></rect><rect x="2" y="4" width="1" height="1"></rect><rect x="3" y="4" width="1" height="1"></rect><rect x="4" y="4" width="1" height="1"></rect><rect x="6" y="4" width="1" height="1"></rect><rect x="9" y="4" width="1" height="1"></rect><rect x="10" y="4" width="1" height="1"></rect><rect x="12" y="4" width="1" height="1"></rect><rect x="13" y="4" width="1" height="1"></rect><rect x="16" y="4" width="1" height="1"></rect><rect x="18" y="4" width="1" height="1"></rect><rect x="20" y="4" width="1" height="1"></rect><rect x="21" y="4" width="1" height="1"></rect><rect x="22" y="4" width="1" height="1"></rect><rect x="24" y="4" width="1" height="1"></rect><rect x="0" y="5" width="1" height="1"></rect><rect x="6" y="5" width="1" height="1"></rect><rect x="12" y="5" width="1" height="1"></rect><rect x="14" y="5" width="1" height="1"></rect><rect x="15" y="5" width="1" height="1"></rect><rect x="18" y="5" width="1" height="1"></rect><rect x="24" y="5" width="1" height="1"></rect><rect x="0" y="6" width="1" height="1"></rect><rect x="1" y="6" width="1" height="1"></rect><rect x="2" y="6" width="1" height="1"></rect><rect x="3" y="6" width="1" height="1"></rect><rect x="4" y="6" width="1" height="1"></rect><rect x="5" y="6" width="1" height="1"></rect><rect x="6" y="6" width="1" height="1"></rect><rect x="8" y="6" width="1" height="1"></rect><rect x="10" y="6" width="1" height="1"></rect><rect x="15" y="6" width="1" height="1"></rect><rect x="18" y="6" width="1" height="1"></rect><rect x="19" y="6" width="1" height="1"></rect><rect x="20" y="6" width="1" height="1"></rect><rect x="21" y="6" width="1" height="1"></rect><rect x="22" y="6" width="1" height="1"></rect><rect x="23" y="6" width="1" height="1"></rect><rect x="24" y="6" width="1" height="1"></rect><rect x="10" y="7" width="1" height="1"></rect><rect x="15" y="7" width="1" height="1"></rect><rect x="3" y="8" width="1" height="1"></rect><rect x="4" y="8" width="1" height="1"></rect><rect x="6" y="8" width="1" height="1"></rect><rect x="7" y="8" width="1" height="1"></rect><rect x="8" y="8" width="1" height="1"></rect><rect x="9" y="8" width="1" height="1"></rect><rect x="10" y="8" width="1" height="1"></rect><rect x="12" y="8" width="1" height="1"></rect><rect x="13" y="8" width="1" height="1"></rect><rect x="14" y="8" width="1" height="1"></rect><rect x="16" y="8" width="1" height="1"></rect><rect x="17" y="8" width="1" height="1"></rect><rect x="22" y="8" width="1" height="1"></rect><rect x="23" y="8" width="1" height="1"></rect><rect x="24" y="8" width="1" height="1"></rect><rect x="2" y="9" width="1" height="1"></rect><rect x="3" y="9" width="1" height="1"></rect><rect x="4" y="9" width="1" height="1"></rect><rect x="5" y="9" width="1" height="1"></rect><rect x="8" y="9" width="1" height="1"></rect><rect x="9" y="9" width="1" height="1"></rect><rect x="10" y="9" width="1" height="1"></rect><rect x="11" y="9" width="1" height="1"></rect><rect x="18" y="9" width="1" height="1"></rect><rect x="23" y="9" width="1" height="1"></rect><rect x="24" y="9" width="1" height="1"></rect><rect x="0" y="10" width="1" height="1"></rect><rect x="2" y="10" width="1" height="1"></rect><rect x="3" y="10" width="1" height="1"></rect><rect x="4" y="10" width="1" height="1"></rect><rect x="5" y="10" width="1" height="1"></rect><rect x="6" y="10" width="1" height="1"></rect><rect x="7" y="10" width="1" height="1"></rect><rect x="8" y="10" width="1" height="1"></rect><rect x="9" y="10" width="1" height="1"></rect><rect x="10" y="10" width="1" height="1"></rect><rect x="11" y="10" width="1" height="1"></rect><rect x="12" y="10" width="1" height="1"></rect><rect x="15" y="10" width="1" height="1"></rect><rect x="16" y="10" width="1" height="1"></rect><rect x="17" y="10" width="1" height="1"></rect><rect x="18" y="10" width="1" height="1"></rect><rect x="19" y="10" width="1" height="1"></rect><rect x="22" y="10" width="1" height="1"></rect><rect x="24" y="10" width="1" height="1"></rect><rect x="0" y="11" width="1" height="1"></rect><rect x="1" y="11" width="1" height="1"></rect><rect x="2" y="11" width="1" height="1"></rect><rect x="4" y="11" width="1" height="1"></rect><rect x="5" y="11" width="1" height="1"></rect><rect x="8" y="11" width="1" height="1"></rect><rect x="10" y="11" width="1" height="1"></rect><rect x="15" y="11" width="1" height="1"></rect><rect x="16" y="11" width="1" height="1"></rect><rect x="17" y="11" width="1" height="1"></rect><rect x="21" y="11" width="1" height="1"></rect><rect x="22" y="11" width="1" height="1"></rect><rect x="4" y="12" width="1" height="1"></rect><rect x="6" y="12" width="1" height="1"></rect><rect x="7" y="12" width="1" height="1"></rect><rect x="8" y="12" width="1" height="1"></rect><rect x="9" y="12" width="1" height="1"></rect><rect x="10" y="12" width="1" height="1"></rect><rect x="13" y="12" width="1" height="1"></rect><rect x="17" y="12" width="1" height="1"></rect><rect x="18" y="12" width="1" height="1"></rect><rect x="19" y="12" width="1" height="1"></rect><rect x="20" y="12" width="1" height="1"></rect><rect x="21" y="12" width="1" height="1"></rect><rect x="3" y="13" width="1" height="1"></rect><rect x="9" y="13" width="1" height="1"></rect><rect x="11" y="13" width="1" height="1"></rect><rect x="14" y="13" width="1" height="1"></rect><rect x="15" y="13" width="1" height="1"></rect><rect x="18" y="13" width="1" height="1"></rect><rect x="19" y="13" width="1" height="1"></rect><rect x="20" y="13" width="1" height="1"></rect><rect x="23" y="13" width="1" height="1"></rect><rect x="2" y="14" width="1" height="1"></rect><rect x="4" y="14" width="1" height="1"></rect><rect x="5" y="14" width="1" height="1"></rect><rect x="10" y="14" width="1" height="1"></rect><rect x="13" y="14" width="1" height="1"></rect><rect x="14" y="14" width="1" height="1"></rect><rect x="15" y="14" width="1" height="1"></rect><rect x="16" y="14" width="1" height="1"></rect><rect x="18" y="14" width="1" height="1"></rect><rect x="19" y="14" width="1" height="1"></rect><rect x="20" y="14" width="1" height="1"></rect><rect x="22" y="14" width="1" height="1"></rect><rect x="23" y="14" width="1" height="1"></rect><rect x="1" y="15" width="1" height="1"></rect><rect x="6" y="15" width="1" height="1"></rect><rect x="7" y="15" width="1" height="1"></rect><rect x="8" y="15" width="1" height="1"></rect><rect x="9" y="15" width="1" height="1"></rect><rect x="11" y="15" width="1" height="1"></rect><rect x="15" y="15" width="1" height="1"></rect><rect x="19" y="15" width="1" height="1"></rect><rect x="21" y="15" width="1" height="1"></rect><rect x="22" y="15" width="1" height="1"></rect><rect x="3" y="16" width="1" height="1"></rect><rect x="8" y="16" width="1" height="1"></rect><rect x="15" y="16" width="1" height="1"></rect><rect x="19" y="16" width="1" height="1"></rect><rect x="20" y="16" width="1" height="1"></rect><rect x="21" y="16" width="1" height="1"></rect><rect x="22" y="16" width="1" height="1"></rect><rect x="23" y="16" width="1" height="1"></rect><rect x="24" y="16" width="1" height="1"></rect><rect x="11" y="17" width="1" height="1"></rect><rect x="14" y="17" width="1" height="1"></rect><rect x="17" y="17" width="1" height="1"></rect><rect x="19" y="17" width="1" height="1"></rect><rect x="23" y="17" width="1" height="1"></rect><rect x="24" y="17" width="1" height="1"></rect><rect x="0" y="18" width="1" height="1"></rect><rect x="1" y="18" width="1" height="1"></rect><rect x="2" y="18" width="1" height="1"></rect><rect x="3" y="18" width="1" height="1"></rect><rect x="4" y="18" width="1" height="1"></rect><rect x="5" y="18" width="1" height="1"></rect><rect x="6" y="18" width="1" height="1"></rect><rect x="9" y="18" width="1" height="1"></rect><rect x="10" y="18" width="1" height="1"></rect><rect x="11" y="18" width="1" height="1"></rect><rect x="13" y="18" width="1" height="1"></rect><rect x="15" y="18" width="1" height="1"></rect><rect x="16" y="18" width="1" height="1"></rect><rect x="17" y="18" width="1" height="1"></rect><rect x="20" y="18" width="1" height="1"></rect><rect x="24" y="18" width="1" height="1"></rect><rect x="0" y="19" width="1" height="1"></rect><rect x="6" y="19" width="1" height="1"></rect><rect x="8" y="19" width="1" height="1"></rect><rect x="9" y="19" width="1" height="1"></rect><rect x="11" y="19" width="1" height="1"></rect><rect x="12" y="19" width="1" height="1"></rect><rect x="13" y="19" width="1" height="1"></rect><rect x="16" y="19" width="1" height="1"></rect><rect x="17" y="19" width="1" height="1"></rect><rect x="21" y="19" width="1" height="1"></rect><rect x="22" y="19" width="1" height="1"></rect><rect x="24" y="19" width="1" height="1"></rect><rect x="0" y="20" width="1" height="1"></rect><rect x="2" y="20" width="1" height="1"></rect><rect x="3" y="20" width="1" height="1"></rect><rect x="4" y="20" width="1" height="1"></rect><rect x="6" y="20" width="1" height="1"></rect><rect x="8" y="20" width="1" height="1"></rect><rect x="12" y="20" width="1" height="1"></rect><rect x="14" y="20" width="1" height="1"></rect><rect x="16" y="20" width="1" height="1"></rect><rect x="17" y="20" width="1" height="1"></rect><rect x="20" y="20" width="1" height="1"></rect><rect x="21" y="20" width="1" height="1"></rect><rect x="23" y="20" width="1" height="1"></rect><rect x="24" y="20" width="1" height="1"></rect><rect x="0" y="21" width="1" height="1"></rect><rect x="2" y="21" width="1" height="1"></rect><rect x="3" y="21" width="1" height="1"></rect><rect x="4" y="21" width="1" height="1"></rect><rect x="6" y="21" width="1" height="1"></rect><rect x="8" y="21" width="1" height="1"></rect><rect x="9" y="21" width="1" height="1"></rect><rect x="10" y="21" width="1" height="1"></rect><rect x="11" y="21" width="1" height="1"></rect><rect x="12" y="21" width="1" height="1"></rect><rect x="14" y="21" width="1" height="1"></rect><rect x="16" y="21" width="1" height="1"></rect><rect x="17" y="21" width="1" height="1"></rect><rect x="18" y="21" width="1" height="1"></rect><rect x="19" y="21" width="1" height="1"></rect><rect x="20" y="21" width="1" height="1"></rect><rect x="23" y="21" width="1" height="1"></rect><rect x="0" y="22" width="1" height="1"></rect><rect x="2" y="22" width="1" height="1"></rect><rect x="3" y="22" width="1" height="1"></rect><rect x="4" y="22" width="1" height="1"></rect><rect x="6" y="22" width="1" height="1"></rect><rect x="9" y="22" width="1" height="1"></rect><rect x="11" y="22" width="1" height="1"></rect><rect x="14" y="22" width="1" height="1"></rect><rect x="18" y="22" width="1" height="1"></rect><rect x="22" y="22" width="1" height="1"></rect><rect x="23" y="22" width="1" height="1"></rect><rect x="24" y="22" width="1" height="1"></rect><rect x="0" y="23" width="1" height="1"></rect><rect x="6" y="23" width="1" height="1"></rect><rect x="8" y="23" width="1" height="1"></rect><rect x="9" y="23" width="1" height="1"></rect><rect x="11" y="23" width="1" height="1"></rect><rect x="12" y="23" width="1" height="1"></rect><rect x="13" y="23" width="1" height="1"></rect><rect x="17" y="23" width="1" height="1"></rect><rect x="18" y="23" width="1" height="1"></rect><rect x="19" y="23" width="1" height="1"></rect><rect x="20" y="23" width="1" height="1"></rect><rect x="21" y="23" width="1" height="1"></rect><rect x="22" y="23" width="1" height="1"></rect><rect x="23" y="23" width="1" height="1"></rect><rect x="0" y="24" width="1" height="1"></rect><rect x="1" y="24" width="1" height="1"></rect><rect x="2" y="24" width="1" height="1"></rect><rect x="3" y="24" width="1" height="1"></rect><rect x="4" y="24" width="1" height="1"></rect><rect x="5" y="24" width="1" height="1"></rect><rect x="6" y="24" width="1" height="1"></rect><rect x="10" y="24" width="1" height="1"></rect><rect x="12" y="24" width="1" height="1"></rect><rect x="13" y="24" width="1" height="1"></rect><rect x="14" y="24" width="1" height="1"></rect><rect x="15" y="24" width="1" height="1"></rect><rect x="18" y="24" width="1" height="1"></rect><rect x="20" y="24" width="1" height="1"></rect><rect x="21" y="24" width="1" height="1"></rect><rect x="22" y="24" width="1" height="1"></rect><rect x="23" y="24" width="1" height="1"></rect><rect x="24" y="24" width="1" height="1"></rect></g></svg>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0; font-weight: 600; font-size: 16px">Driver's copy</h2>
+            <div style="font-size: 16px; line-height: 1.5">The driver scans this to see the record, the photos and the next steps, so there's nothing to print.</div>
+          </div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 16px 16px 4px">
+          <h2 style="margin: 0 0 12px; font-weight: 600; font-size: 16px">What happens next</h2>
+          <ol style="margin: 0; padding: 0; list-style: none">
+            <sc-for list="{{ timeline }}" as="t" hint-placeholder-count="4">
+              <li style="display: flex; gap: 12px">
+                <div style="display: flex; flex-direction: column; align-items: center" aria-hidden="true">
+                  <div style="{{ t.dot }}"></div>
+                  <div style="{{ t.line }}"></div>
+                </div>
+                <div style="padding-bottom: 12px; display: flex; flex-direction: column; gap: 2px">
+                  <div style="font-size: 16px; font-weight: 500">{{ t.a }}</div>
+                  <div style="font-size: 14px; color: #404040">{{ t.b }}</div>
+                </div>
+              </li>
+            </sc-for>
+          </ol>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- LOGGED -->
+    <sc-if value="{{ is.logged }}" hint-placeholder-val="{{ false }}">
+      <div class="screen" style="background: #FFFFFF; border: 1px solid #D9D9D9; border-radius: 12px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; margin-top: 32px" role="status">
+        <div style="width: 56px; height: 56px; border-radius: 50%; background: #F2EFFF; color: #4A2BC2; display: flex; align-items: center; justify-content: center" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        </div>
+        <h2 style="margin: 4px 0 0; font-size: 24px; line-height: 28px; font-weight: 600">{{ logTitle }}</h2>
+        <div style="font-size: 16px; line-height: 1.5">{{ logSub }}</div>
+        <div style="font-family: 'Noto Sans Mono', monospace; font-size: 14px; color: #404040">{{ logRef }}</div>
+      </div>
+    </sc-if>
+
+  </main>
+
+  <!-- FOOTER: one filled action, one text link -->
+  <sc-if value="{{ showFooter }}" hint-placeholder-val="{{ false }}">
+    <footer style="flex: 0 0 auto; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 1px solid #D9D9D9; display: flex; flex-direction: column; gap: 4px">
+      <sc-if value="{{ hasPrimary }}" hint-placeholder-val="{{ true }}">
+        <button class="bp" onClick="{{ primary.go }}" disabled="{{ primary.disabled }}" style="{{ primary.style }}">{{ primary.label }}</button>
+      </sc-if>
+      <sc-if value="{{ hasSecondary }}" hint-placeholder-val="{{ false }}">
+        <button class="lk" onClick="{{ secondary.go }}" style="height: 44px; border: 0; background: transparent; color: #4A2BC2; font-size: 16px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">{{ secondary.label }}</button>
+      </sc-if>
+    </footer>
+  </sc-if>
+</div>
+</template>
+<script>window.__SCENARIOS__ = ["One document invalid", "All valid", "Expired insurance", "Stolen vehicle", "Sticker unreadable"]; window.__DEFAULT_SCENARIO__ = "One document invalid";</script>
+<script src="dc-lite.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.fresh();
+    this.state.lang = 'en';
+    this.state.langOpen = false;
+  }
+  fresh() {
+    return { screen: 'duty', match: null, driver: null, sel: [], query: '', sign: null, instr: null, photos: 0, speed: '', clip: false, note: '', seize: false, signed: false, manualPlate: '', viaCamera: false, viaManual: false, alerted: false, logKind: null };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  scenarioKey() {
+    const s = this.props.scenario ?? 'One document invalid';
+    return s === 'All valid' ? 'valid' : s === 'Expired insurance' ? 'ins' : s === 'Stolen vehicle' ? 'stolen' : s === 'Sticker unreadable' ? 'notag' : 'invalid';
+  }
+  vehicles() {
+    return {
+      invalid: { plate: 'MH 12 KX 4821', green: false, make: 'Maruti Suzuki Swift VXi', colour: 'Pearl white', cls: 'petrol car', owner: 'R**** K******i', mobile: '******4821', rows: [['Registration', 'Valid until 11 Jun 2034', 'ok'], ['Insurance', 'Expired on 14 Oct 2026', 'bad', 'Expired', "The policy lapsed on 14 Oct 2026 and the insurance record (IIB) shows no renewal in the 41 days since. Driving without third-party cover is an offence under s.196 MV Act, so the offence screen suggests it."], ['PUC certificate', 'Valid until 2 Jan 2027', 'ok'], ['NCRB stolen list', 'Not listed', 'ok', 'Clear']], history: '1 pending, 3 in the last 12 months (2 speeding, 1 parking)', driverName: 'Ronit Kulkarni', dl: 'MH12 2009 0012345', dlCls: 'LMV and MCWG' },
+      valid: { plate: 'MH 12 KX 4821', green: false, make: 'Maruti Suzuki Swift VXi', colour: 'Pearl white', cls: 'petrol car', owner: 'R**** K******i', mobile: '******4821', rows: [['Registration', 'Valid until 11 Jun 2034', 'ok'], ['Insurance', 'Valid until 14 Mar 2027', 'ok'], ['PUC certificate', 'Valid until 2 Jan 2027', 'ok'], ['NCRB stolen list', 'Not listed', 'ok', 'Clear']], history: '1 pending, 3 in the last 12 months (2 speeding, 1 parking)', driverName: 'Ronit Kulkarni', dl: 'MH12 2009 0012345', dlCls: 'LMV and MCWG' },
+      ins: { plate: 'MH 14 GH 0937', green: false, make: 'Honda Activa 6G', colour: 'Matte black', cls: 'scooter', owner: 'S**** P***l', mobile: '******0937', rows: [['Registration', 'Valid until 22 Feb 2036', 'ok'], ['Insurance', 'Expired on 3 Oct 2026', 'bad', 'Expired', "The policy lapsed on 3 Oct 2026 and the insurance record (IIB) shows no renewal since. Riding without third-party cover is an offence under s.196 MV Act, so the offence screen suggests it."], ['PUC certificate', 'Valid until 19 Mar 2027', 'ok'], ['NCRB stolen list', 'Not listed', 'ok', 'Clear']], history: 'None pending, 1 in the last 12 months', driverName: 'Sneha Patil', dl: 'MH14 2018 0043921', dlCls: 'MCWG' },
+      stolen: { plate: 'MH 01 DK 7715', green: false, make: 'Hyundai Creta SX', colour: 'Titan grey', cls: 'diesel car', owner: 'A***** D***i', mobile: '******7715', rows: [], history: '', driverName: '', dl: '', dlCls: '' },
+      notag: { plate: 'MH 12 VE 2210', green: true, make: 'Tata Nexon EV', colour: 'Pristine white', cls: 'electric car', owner: 'M**** J***i', mobile: '******2210', rows: [['Registration', 'Valid until 5 Jul 2038', 'ok'], ['Insurance', 'Valid until 30 Jun 2027', 'ok'], ['PUC certificate', 'Not needed for an electric car', 'ok'], ['NCRB stolen list', 'Not listed', 'ok', 'Clear']], history: 'None pending, none in the last 12 months', driverName: 'Meera Joshi', dl: 'MH12 2015 0098812', dlCls: 'LMV' }
+    };
+  }
+  offenceList() {
+    return [
+      { id: 'belt', name: 'Not wearing a seatbelt', sec: 's.194B(1) MV Act', fine: 1000, s206: false, sign: false, speed: false, ph: 1 },
+      { id: 'helmet', name: 'Riding without a helmet', sec: 's.194D MV Act, licence can be impounded', fine: 1000, s206: true, sign: false, speed: false, ph: 1 },
+      { id: 'speed', name: 'Over-speeding in a car', sec: 's.183(1) MV Act, needs a speed gun reading', fine: 2000, s206: true, sign: true, speed: true, ph: 1 },
+      { id: 'signal', name: 'Jumping a red signal', sec: 's.177A MV Act, Driving Regulation 4', fine: 500, s206: false, sign: true, speed: false, ph: 1 },
+      { id: 'triple', name: 'Three people on a two-wheeler', sec: 's.194C MV Act, licence can be impounded', fine: 1000, s206: true, sign: false, speed: false, ph: 1 },
+      { id: 'park', name: 'Parking in a no-parking zone', sec: 's.177A MV Act, needs 2 photos', fine: 500, s206: false, sign: true, speed: false, ph: 2 },
+      { id: 'ins', name: 'Driving without valid insurance', sec: 's.196 MV Act', fine: 2000, s206: false, sign: false, speed: false, ph: 1 },
+      { id: 'nodl', name: 'Licence not shown when asked', sec: 's.130 and 177 MV Act', fine: 500, s206: false, sign: false, speed: false, ph: 1 },
+      { id: 'yield', name: 'Not giving way to an ambulance', sec: 's.194E MV Act, licence can be impounded', fine: 10000, s206: true, sign: false, speed: false, ph: 1 },
+      { id: 'phone', name: 'Using a phone while driving', sec: 's.184 MV Act, penalty set by the court', fine: 0, court: true, s206: true, sign: false, speed: false, ph: 1 },
+      { id: 'drunk', name: 'Drunken driving', sec: 's.185 MV Act, penalty set by the court', fine: 0, court: true, s206: true, sign: false, speed: false, ph: 1 }
+    ];
+  }
+  rupee(n) { return '₹' + n.toLocaleString('en-IN'); }
+  // One option recipe for every choice: hairline at rest, accent border and tint when chosen.
+  optStyle(on, extra) {
+    return 'width: 100%; min-height: 52px; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; color: #171717; text-align: left; ' + (on ? 'border: 2px solid #4A2BC2; background: #F2EFFF;' : 'border: 1px solid #D9D9D9; background: #FFFFFF;') + (extra || '');
+  }
+  choice(on) { return this.optStyle(on, ' justify-content: center; text-align: center; padding: 8px 12px;'); }
+  checkBox(on, round) {
+    return 'flex: 0 0 auto; width: 24px; height: 24px; border-radius: ' + (round ? '50%' : '8px') + '; display: flex; align-items: center; justify-content: center; ' + (on ? 'background: #4A2BC2; border: 2px solid #4A2BC2;' : 'background: #FFFFFF; border: 2px solid #737373;');
+  }
+  chip(tone) {
+    const t = { ok: 'background: #FFFFFF; color: #404040; border: 1px solid #D9D9D9;', bad: 'background: #FFDADC; color: #B3251E;', warn: 'background: #FFE7BF; color: #AD4E00;' }[tone];
+    return 'flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 500; border-radius: 999px; padding: 4px 10px; ' + t;
+  }
+  go(screen, extra) { this.setState(Object.assign({ screen }, extra || {})); }
+
+  renderVals() {
+    const st = this.state;
+    const key = this.scenarioKey();
+    const v0 = this.vehicles()[key];
+    const offline = !!this.props.offline;
+    const L = st.lang;
+    const T = {
+      duty: { en: 'On duty', mr: 'ड्युटीवर', hi: 'ड्यूटी पर' },
+      scanning: { en: 'Reading the sticker', mr: 'स्टिकर वाचत आहे', hi: 'स्टिकर पढ़ रहे हैं' },
+      fallback: { en: 'Find the vehicle', mr: 'वाहन शोधा', hi: 'वाहन खोजें' },
+      vehicle: { en: 'Vehicle details', mr: 'वाहन तपशील', hi: 'वाहन विवरण' },
+      stolen: { en: 'Stolen vehicle', mr: 'चोरीचे वाहन', hi: 'चोरी का वाहन' },
+      driver: { en: 'Driver', mr: 'चालक', hi: 'चालक' },
+      offence: { en: 'Offences', mr: 'गुन्हे', hi: 'उल्लंघन' },
+      court: { en: 'Court challan', mr: 'कोर्ट चलान', hi: 'कोर्ट चालान' },
+      check: { en: 'Fairness checks', mr: 'निष्पक्षता तपासणी', hi: 'निष्पक्षता जाँच' },
+      evidence: { en: 'Evidence', mr: 'पुरावा', hi: 'सबूत' },
+      actions: { en: 'Licence and warning', mr: 'परवाना आणि ताकीद', hi: 'लाइसेंस और चेतावनी' },
+      review: { en: 'Report summary', mr: 'अहवाल सारांश', hi: 'रिपोर्ट सारांश' },
+      sent: { en: 'Report sent', mr: 'अहवाल पाठवला', hi: 'रिपोर्ट भेजी गई' },
+      logged: { en: 'Logged', mr: 'नोंद झाली', hi: 'दर्ज किया गया' }
+    };
+    const W = {
+      scan: { en: 'Scan the sticker', mr: 'स्टिकर स्कॅन करा', hi: 'स्टिकर स्कैन करें' },
+      reading: { en: 'Reading the sticker', mr: 'स्टिकर वाचत आहे', hi: 'स्टिकर पढ़ रहे हैं' },
+      next: { en: 'Scan the next vehicle', mr: 'पुढचे वाहन स्कॅन करा', hi: 'अगला वाहन स्कैन करें' },
+      submit: { en: 'Send the report', mr: 'अहवाल पाठवा', hi: 'रिपोर्ट भेजें' }
+    };
+    const tr = (o) => o[L] || o.en;
+
+    const sc = st.screen;
+    const stepOf = { vehicle: 1, driver: 2, offence: 3, check: 4, evidence: 5, actions: 6, review: 7 };
+    const step = stepOf[sc] || 0;
+
+    const v = Object.assign({}, v0, {
+      source: st.viaManual ? 'Typed by the officer and checked against Vahan' : st.viaCamera ? 'Plate read by camera because the sticker was unreadable' : 'Read from sticker TAG-7F3A-21C9 in 0.4 s and checked against Vahan'
+    });
+    const hasPlate = ['vehicle', 'stolen', 'driver', 'offence', 'court', 'check', 'evidence', 'actions', 'review'].indexOf(sc) >= 0;
+
+    const statusRows = v.rows.map((r, idx) => {
+      const ok = r[2] === 'ok';
+      return { label: r[0], value: r[1], ok: ok, bad: !ok, word: r[3] || (ok ? 'Valid' : 'Expired'), chip: this.chip(ok ? 'ok' : 'bad'), valueStyle: 'font-size: 14px; line-height: 20px; ' + (ok ? 'color: #404040;' : 'color: #B3251E; font-weight: 500;'), hasReason: !!r[4], reason: r[4] || '', delay: (idx * 60) + 'ms' };
+    });
+
+    const dOpts = [
+      { id: 'nfc', label: 'NFC licence', sub: 'Fastest, checked against Sarathi' },
+      { id: 'owner', label: 'Driver is the owner', sub: "Uses the owner's licence on record" },
+      { id: 'qr', label: 'DigiLocker or mParivahan QR', sub: 'For a licence card without a chip' },
+      { id: 'none', label: 'No licence with the driver', sub: 'Reviewer checks by name and date of birth' }
+    ];
+    const driverOpts = dOpts.map((d) => {
+      const on = st.driver === d.id;
+      return Object.assign({}, d, { on: on, pick: () => this.setState({ driver: d.id }), style: this.optStyle(on, ' min-height: 64px;'), box: this.checkBox(on, true) });
+    });
+    let driver = null;
+    if (st.driver && st.driver !== 'none') {
+      driver = { name: v.driverName, dl: v.dl, word: 'Valid', chip: this.chip('ok'), detail: v.dlCls + ' licence, covers this vehicle, valid until 18 Aug 2029, no suspensions. ' + (st.driver === 'owner' ? 'From the owner record.' : st.driver === 'qr' ? 'From the DigiLocker QR.' : 'From the NFC chip.') };
+    } else if (st.driver === 'none') {
+      driver = { name: 'Licence not shown', dl: 'Not checked yet', word: 'To check', chip: this.chip('warn'), detail: 'The next screen suggests the offence for a licence not shown. Before any challan for driving without a licence, the reviewer checks Sarathi by name and date of birth.' };
+    }
+
+    const suggestedIds = [];
+    if (key === 'ins' || key === 'invalid') suggestedIds.push('ins');
+    if (st.driver === 'none') suggestedIds.push('nodl');
+    const all = this.offenceList();
+    const q = st.query.trim().toLowerCase();
+    const sorted = all.slice().sort((a, b) => (suggestedIds.indexOf(b.id) >= 0) - (suggestedIds.indexOf(a.id) >= 0));
+    const offences = sorted.filter((o) => !q || (o.name + ' ' + o.sec).toLowerCase().indexOf(q) >= 0).map((o, idx) => {
+      const on = st.sel.indexOf(o.id) >= 0;
+      return {
+        name: o.name, sec: o.sec, on: on, suggested: suggestedIds.indexOf(o.id) >= 0,
+        fineText: o.court ? 'Court' : this.rupee(o.fine),
+        fineStyle: 'flex: 0 0 auto; font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; ' + (o.court ? 'color: #4A2BC2;' : 'color: #171717;'),
+        style: this.optStyle(on, ' align-items: flex-start; min-height: 64px; animation-delay: ' + (Math.min(idx, 8) * 40) + 'ms;'), box: this.checkBox(on),
+        toggle: () => { const s = st.sel.slice(); const i = s.indexOf(o.id); if (i >= 0) s.splice(i, 1); else s.push(o.id); this.setState({ sel: s }); }
+      };
+    });
+    const selected = all.filter((o) => st.sel.indexOf(o.id) >= 0);
+    const courtSel = selected.filter((o) => o.court);
+    const fineSel = selected.filter((o) => !o.court);
+    const courtNames = courtSel.map((o) => o.name).join(' and ');
+    const askSign = fineSel.some((o) => o.sign);
+    const needsSpeed = fineSel.some((o) => o.speed);
+    const reqPhotos = Math.max(1, ...fineSel.map((o) => o.ph));
+    const s206 = fineSel.filter((o) => o.s206);
+    const total = fineSel.reduce((a, o) => a + o.fine, 0);
+
+    const checkBlocked = (askSign && st.sign === 'no') || st.instr === 'yes';
+    const checkReady = (!askSign || st.sign === 'yes') && st.instr === 'no';
+
+    const sp = parseInt(st.speed, 10);
+    const speedOk = !needsSpeed || (sp > 60);
+    const speedNote = needsSpeed && st.speed !== '';
+    const speedNoteText = sp > 60 ? (sp - 60) + ' km/h over the limit' : "At or under the limit, so over-speeding can't be reported.";
+    const speedNoteStyle = 'font-size: 16px; font-weight: 500; border-radius: 8px; padding: 8px 12px; ' + (sp > 60 ? 'background: #F2EFFF; color: #4A2BC2;' : 'background: #FFF7E6; color: #AD4E00;');
+
+    const photoTiles = [];
+    for (let i = 0; i < st.photos; i++) {
+      photoTiles.push({ alt: 'Evidence photo ' + (i + 1) + ' of ' + v.plate, stamp: 'Photo ' + (i + 1) + '  ·  24 Nov 2026, 16:58:' + (12 + i * 7) + '\n18.5912 N, 73.7389 E, heading NE  ·  EC-PN-0912' });
+    }
+    const evidenceReady = st.photos >= reqPhotos && speedOk;
+
+    const refNo = 'PN-26-1124-' + (offline ? 'Q' : '') + '008731';
+    const reviewRows = [
+      { k: 'Vehicle', v: v.plate + '\n' + v.make + ', ' + v.colour + (st.match === 'no' ? "\nFlagged: doesn't match the record" : '') },
+      { k: 'Driver', v: driver ? driver.name + '\n' + driver.dl : 'Not recorded' },
+      { k: 'Place', v: 'Hinjewadi Phase 1 Chowk, Pune\nHeading north-east' },
+      { k: 'Time', v: '24 Nov 2026, 16:58' },
+      { k: 'Offences', v: fineSel.map((o) => o.name + ', ' + o.sec.split(', ')[0] + ', ' + this.rupee(o.fine)).join('\n') },
+      { k: 'Evidence', v: st.photos + ' photo' + (st.photos === 1 ? '' : 's') + (st.clip ? ' and a 5 s video' : '') + (needsSpeed ? '\nSpeed gun SG-0442: ' + st.speed + ' km/h in a 60 zone' : '') + (st.note ? '\nNote: ' + st.note : '') },
+      { k: 'Checks', v: (askSign ? 'Sign was visible. ' : '') + 'No other instruction applied.' + (st.seize ? '\nLicence impounded under s.206' : '') },
+      { k: 'Issued by', v: 'HC Sunil Pawar, buckle 4417\nDevice EC-PN-0912' }
+    ];
+
+    const timeline = [
+      { a: 'Short notice to the owner', b: 'Now, by SMS and WhatsApp to ' + v.mobile + ', with no links' },
+      { a: 'Verification team checks it', b: 'Photos, plate, place, time and rule' },
+      { a: 'RTO issues the challan', b: 'Within 15 days, or the report is cancelled' },
+      { a: 'Owner has 2 months to pay or question it', b: 'In Parivahan or DigiLocker, under one reference number' }
+    ].map((t, i, arr) => ({ a: t.a, b: t.b, dot: 'width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; ' + (i === 0 ? 'background: #4A2BC2;' : 'background: #FFFFFF; border: 2px solid #737373;'), line: i === arr.length - 1 ? 'width: 2px; flex: 1 1 auto; background: transparent' : 'width: 2px; flex: 1 1 auto; background: #D9D9D9; min-height: 16px' }));
+
+    const reset = () => { clearTimeout(this.t); this.setState(this.fresh()); };
+
+    const logs = {
+      warning: ['Warning recorded', 'Nothing goes to the owner. Camera captures here from the last 10 minutes are cancelled.', 'WRN-PN-26-1124-0219'],
+      court: ['Court referral recorded', 'The referral is attached to ' + v.plate + '. Carry on with the court-challan procedure.', 'CRT-PN-26-1124-0044'],
+      road: ['Driver let go, road problem recorded', 'The road authority sees it at the monthly review. Camera captures here pause until the sign is checked.', 'RD-PN-26-1124-0103'],
+      stolen: ['Handed to the control room', 'Stay with the vehicle until the patrol arrives.', 'CR-PN-26-11-2417']
+    };
+    const lg = logs[st.logKind] || logs.warning;
+
+    // footer: one filled action per view, verb plus object
+    const pStyle = (en) => 'width: 100%; height: 52px; border: 0; border-radius: 8px; font-size: 16px; font-weight: 600; ' + (en ? 'background: #4A2BC2; color: #FFFFFF;' : 'background: #E5E5E5; color: #404040;');
+    let primary = null, secondary = null;
+    if (sc === 'scanning') secondary = { label: 'Stop scanning', go: reset };
+    if (sc === 'vehicle') primary = { label: st.match === null ? 'Confirm the match first' : 'Check the driver', en: st.match !== null, go: () => this.go('driver') };
+    if (sc === 'stolen') primary = st.alerted ? { label: 'Close this alert', en: true, go: reset } : { label: 'Alert the control room', en: true, go: () => this.setState({ alerted: true }) };
+    if (sc === 'driver') primary = { label: st.driver ? 'Choose the offence' : 'Pick how to check the licence', en: !!st.driver, go: () => this.go('offence') };
+    if (sc === 'offence') {
+      primary = { label: selected.length ? 'Run fairness checks (' + selected.length + ')' : 'Pick an offence', en: selected.length > 0, go: () => this.go(courtSel.length ? 'court' : 'check') };
+      if (courtSel.length) primary.label = 'Record court referral';
+      secondary = { label: 'Give a warning instead', go: () => this.go('logged', { logKind: 'warning' }) };
+    }
+    if (sc === 'court') {
+      primary = { label: 'Record the referral', en: true, go: () => this.go('logged', { logKind: 'court' }) };
+      secondary = { label: 'Change offences', go: () => this.go('offence') };
+    }
+    if (sc === 'check') primary = checkBlocked ? { label: 'Record road problem and let go', en: true, go: () => this.go('logged', { logKind: 'road' }) } : { label: checkReady ? 'Add evidence' : 'Answer both questions', en: checkReady, go: () => this.go('evidence') };
+    if (sc === 'evidence') primary = { label: evidenceReady ? 'Review the report' : (st.photos < reqPhotos ? 'Take ' + (reqPhotos - st.photos) + ' more photo' + (reqPhotos - st.photos > 1 ? 's' : '') : 'Enter the speed reading'), en: evidenceReady, go: () => this.go('actions') };
+    if (sc === 'actions') primary = { label: 'See the summary', en: true, go: () => this.go('review') };
+    if (sc === 'review') primary = st.signed ? { label: tr(W.submit), en: true, go: () => this.go('sent') } : { label: 'Sign with fingerprint', en: true, go: () => this.setState({ signed: true }) };
+    if (sc === 'sent' || sc === 'logged') primary = { label: tr(W.next), en: true, go: reset };
+    if (primary) { primary.disabled = !primary.en; primary.style = pStyle(primary.en); }
+
+    const backMap = { fallback: 'duty', vehicle: 'duty', stolen: 'duty', driver: 'vehicle', offence: 'driver', court: 'offence', check: 'offence', evidence: 'check', actions: 'evidence', review: 'actions' };
+    const goBack = () => { const b = backMap[sc]; if (b === 'duty') reset(); else if (b) this.go(b, b === 'offence' ? { sign: null, instr: null } : {}); };
+
+    const is = {};
+    ['duty', 'scanning', 'fallback', 'vehicle', 'stolen', 'driver', 'offence', 'court', 'check', 'evidence', 'actions', 'review', 'sent', 'logged'].forEach((k) => { is[k] = sc === k; });
+
+    const langs = [['en', 'EN', 'English'], ['mr', 'मरा', 'मराठी'], ['hi', 'हिं', 'हिन्दी']].map((p) => ({ label: p[1], name: p[2], on: L === p[0], pick: () => this.setState({ lang: p[0], langOpen: false }), style: 'width: 100%; min-height: 44px; border: 0; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 16px; color: #171717; ' + (L === p[0] ? 'background: #F2EFFF; font-weight: 600;' : 'background: #FFFFFF; font-weight: 400;') }));
+    const curLang = langs.filter((l) => l.on)[0] || langs[0];
+
+    const plateStyle = 'display: flex; align-items: center; gap: 12px; border: 2px solid #171717; border-radius: 8px; padding: 6px 12px 6px 6px; font-family: \'Noto Sans Mono\', monospace; font-weight: 600; font-size: 26px; letter-spacing: .02em; ' + (v.green ? 'background: #1E7A45; color: #FFFFFF; border-color: #0E4D2A;' : 'background: #FFFFFF; color: #171717;');
+    const plateIndStyle = 'font-family: \'Noto Sans\', sans-serif; font-size: 14px; font-weight: 600; background: #4A2BC2; color: #FFFFFF; border-radius: 4px; padding: 8px 4px';
+
+    const plateRaw = st.manualPlate.replace(/\s/g, '');
+    const manualOk = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/.test(plateRaw) || /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(plateRaw);
+    const manualError = plateRaw.length >= 8 && !manualOk;
+
+    return {
+      is, title: tr(T[sc]), step, stepLabel: 'Step ' + step + ' of 7',
+      showBack: !!backMap[sc], goBack, langs, showProgress: step > 0,
+      progressStyle: 'height: 4px; background: #4A2BC2; border-radius: 8px; width: ' + Math.round(step / 7 * 100) + '%; transition: width 220ms cubic-bezier(.2,.8,.2,1)',
+      hasPlate, v, offline, online: !offline, netLabel: offline ? 'Offline, reports sync later' : 'Online',
+      netStyle: 'display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; padding: 2px 8px; ' + (offline ? 'background: #FFF7E6; color: #AD4E00;' : ''),
+      queued: offline ? 2 : 0,
+      scanCta: tr(W.scan), scanningText: tr(W.reading),
+      startScan: () => {
+        this.setState({ screen: 'scanning' });
+        clearTimeout(this.t);
+        this.t = setTimeout(() => { this.setState({ screen: key === 'notag' ? 'fallback' : key === 'stolen' ? 'stolen' : 'vehicle' }); }, 1400);
+      },
+      cameraRead: () => {
+        this.setState({ screen: 'scanning' });
+        clearTimeout(this.t);
+        this.t = setTimeout(() => { this.setState({ screen: 'vehicle', viaCamera: true }); }, 1100);
+      },
+      manualPlate: st.manualPlate, onManual: (e) => this.setState({ manualPlate: e.target.value.toUpperCase() }),
+      manualDisabled: !manualOk, manualError, manualHintOn: !manualError,
+      manualInputStyle: 'flex: 1 1 auto; min-width: 0; height: 48px; border-radius: 8px; padding: 0 12px; font-family: \'Noto Sans Mono\', monospace; font-size: 16px; text-transform: uppercase; color: #171717; background: #FFFFFF; ' + (manualError ? 'border: 2px solid #DB372D;' : 'border: 1px solid #737373;'),
+      langOpen: !!st.langOpen, langShort: curLang.label, langAria: 'Language: ' + curLang.name + '. Change language',
+      toggleLang: () => this.setState({ langOpen: !st.langOpen }),
+      skelRows: [['38%', '56%'], ['30%', '48%'], ['42%', '52%'], ['46%', '34%']].map((w) => ({ a: 'height: 16px; width: ' + w[0], b: 'height: 12px; width: ' + w[1] })),
+      noResults: offences.length === 0, clearQuery: () => this.setState({ query: '' }),
+      queuedStyle: 'font-size: 16px; font-weight: 600; ' + (offline ? 'color: #AD4E00;' : 'color: #171717;'),
+      manualBtnStyle: 'flex: 0 0 auto; height: 48px; border-radius: 8px; padding: 0 16px; font-size: 16px; font-weight: 600; ' + (manualOk ? 'border: 1px solid #171717; background: #FFFFFF; color: #171717;' : 'border: 1px solid #D9D9D9; background: #F5F5F5; color: #404040;'),
+      manualLookup: () => this.go('vehicle', { viaManual: true }),
+      statusRows, plateStyle, plateIndStyle,
+      matchYes: () => this.setState({ match: 'yes' }), matchNo: () => this.setState({ match: 'no' }),
+      matchYesOn: st.match === 'yes', matchNoOn: st.match === 'no', mismatch: st.match === 'no',
+      matchYesStyle: this.choice(st.match === 'yes'), matchNoStyle: this.choice(st.match === 'no'),
+      alerted: st.alerted,
+      driverOpts, hasDriver: !!driver, driver: driver || { name: '', dl: '', word: '', chip: '', detail: '' },
+      query: st.query, onQuery: (e) => this.setState({ query: e.target.value }), offences,
+      courtNames,
+      askSign, checkBlocked,
+      signYes: () => this.setState({ sign: 'yes' }), signNo: () => this.setState({ sign: 'no' }),
+      signYesOn: st.sign === 'yes', signNoOn: st.sign === 'no',
+      signYesStyle: this.choice(st.sign === 'yes'), signNoStyle: this.choice(st.sign === 'no'),
+      instrYes: () => this.setState({ instr: 'yes' }), instrNo: () => this.setState({ instr: 'no' }),
+      instrYesOn: st.instr === 'yes', instrNoOn: st.instr === 'no',
+      instrYesStyle: this.choice(st.instr === 'yes'), instrNoStyle: this.choice(st.instr === 'no'),
+      photoAsk: reqPhotos > 1 ? 'Take ' + reqPhotos + ' photos from different angles: the vehicle with its plate, and the no-parking sign.' : 'Take a photo that shows the offence and the number plate clearly.',
+      photoTiles, capture: () => this.setState({ photos: st.photos + 1 }), captureLabel: st.photos ? 'Take another photo' : 'Take a photo',
+      needsSpeed, speed: st.speed, onSpeed: (e) => this.setState({ speed: e.target.value.replace(/[^0-9]/g, '').slice(0, 3) }),
+      speedNote, speedNoteText, speedNoteStyle,
+      clip: st.clip, toggleClip: () => this.setState({ clip: !st.clip }), clipStyle: this.optStyle(st.clip), clipBox: this.checkBox(st.clip),
+      note: st.note, onNote: (e) => this.setState({ note: e.target.value }),
+      any206: s206.length > 0, no206: s206.length === 0, s206Names: s206.map((o) => o.name.toLowerCase()).join(', '),
+      seize: st.seize, toggleSeize: () => this.setState({ seize: !st.seize }), seizeStyle: this.optStyle(st.seize, ' margin-top: 4px;'), seizeBox: this.checkBox(st.seize),
+      letGo: () => this.go('logged', { logKind: 'warning' }),
+      reviewRows, totalText: this.rupee(total), signed: st.signed,
+      refNo, sentTitle: tr(T.sent),
+      sentSub: offline ? 'Saved on this device. It goes to the verification team when the device is back online.' : 'The verification team has the report, and the owner has been sent a short notice.',
+      sentBadge: 'width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; ' + (offline ? 'background: #FFF7E6; color: #AD4E00;' : 'background: #F2FCEF; color: #006C35;'),
+      timeline,
+      logTitle: lg[0], logSub: lg[1], logRef: lg[2],
+      showFooter: !!(primary || secondary), hasPrimary: !!primary, hasSecondary: !!secondary,
+      primary: primary || { label: '', go: null, disabled: true, style: '' },
+      secondary: secondary || { label: '', go: null }
+    };
+  }
+}
+window.Component = Component;
+</script>
+<script src="shell.js"></script>
+</body>
+</html>
