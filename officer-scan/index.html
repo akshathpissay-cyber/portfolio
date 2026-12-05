@@ -187,6 +187,9 @@ button,a{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-web
             </div>
           </sc-for>
         </div>
+        <sc-if value="{{ tapHint }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 8px 0 0; text-align: center; font-size: 14px; line-height: 20px; color: #404040">Tap anywhere to continue</p>
+        </sc-if>
       </div>
     </sc-if>
 
@@ -846,14 +849,21 @@ class Component extends DCLogic {
       queued: offline ? 2 : 0,
       scanCta: tr(W.scan), scanningText: tr(W.reading),
       startScan: () => {
-        this.setState({ screen: 'scanning' });
+        const target = key === 'notag' ? 'fallback' : key === 'stolen' ? 'stolen' : 'vehicle';
+        this.setState({ screen: 'scanning', scanTarget: target, scanAt: Date.now() });
         clearTimeout(this.t);
-        this.t = setTimeout(() => { this.setState({ screen: key === 'notag' ? 'fallback' : key === 'stolen' ? 'stolen' : 'vehicle' }); }, 1400);
+        if (!this.props.tapToContinue) this.t = setTimeout(() => { this.setState({ screen: target }); }, 1400);
       },
-      cameraRead: () => {
-        this.setState({ screen: 'scanning' });
+      finishScan: () => {
+        if (this.state.screen !== 'scanning' || Date.now() - (this.state.scanAt || 0) < 400) return;
         clearTimeout(this.t);
-        this.t = setTimeout(() => { this.setState({ screen: 'vehicle', viaCamera: true }); }, 1100);
+        this.setState({ screen: this.state.scanTarget || 'vehicle' });
+      },
+      tapHint: !!this.props.tapToContinue,
+      cameraRead: () => {
+        this.setState({ screen: 'scanning', scanTarget: 'vehicle', viaCamera: true, scanAt: Date.now() });
+        clearTimeout(this.t);
+        if (!this.props.tapToContinue) this.t = setTimeout(() => { this.setState({ screen: 'vehicle' }); }, 1100);
       },
       manualPlate: st.manualPlate, onManual: (e) => this.setState({ manualPlate: e.target.value.toUpperCase() }),
       manualDisabled: !manualOk, manualError, manualHintOn: !manualError,
